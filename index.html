@@ -156,16 +156,24 @@ function img(el,k){var fl=el.files[0];if(!fl)return;var r=new FileReader();r.onl
 async function pr(){draw();try{if(window.desk){var r=await window.desk.print({paper:$("pp").value,copies:+$("copies").value,device:$("printer").value,silent:$("mode").value==='direct',margin:+$("margin").value});if(!r.ok)alert(r.error||'لم تتم الطباعة')}else if(window.AndroidPrint)window.AndroidPrint.printReceipt($("pp").value);else window.print()}catch(e){alert(e.message)}}
 function savePDF(){
  draw();
- if(window.desk){preview();return}
+ // iPhone Safari/PWA: print the current page directly. Opening a cloned popup
+ // and printing it after an async delay is often blocked by iOS.
+ if(window.desk){
+  try{window.desk.preview()}catch(e){alert("تعذرت معاينة PDF: "+(e.message||e))}
+  return;
+ }
  if(window.AndroidPrint){pr();return}
- var w=window.open("","_blank");
- if(!w){alert("اسمح بفتح نافذة جديدة من Safari ثم أعد المحاولة");return}
- var html="<!doctype html>"+document.documentElement.outerHTML;
- w.document.open();w.document.write(html);w.document.close();
- var imgs=w.document.images,wait=Promise.all(Array.from(imgs).map(function(im){return im.complete?Promise.resolve():new Promise(function(ok){im.onload=ok;im.onerror=ok})}));
- wait.then(function(){setTimeout(function(){try{w.focus();w.print()}catch(e){alert("تعذر فتح معاينة PDF: "+e.message)}},350)});
+ try{
+  window.focus();
+  window.print();
+ }catch(e){
+  alert("تعذرت معاينة الطباعة. افتح الرابط في Safari ثم أعد المحاولة: "+(e.message||e));
+ }
 }
-async function preview(){savePDF()}
+async function preview(){
+ if(window.desk){try{await window.desk.preview()}catch(e){alert(e.message||e)}}
+ else savePDF();
+}
 async function loadPrinters(){if(!window.desk)return;try{var list=await window.desk.printers();var sel=$("printer"),old=sel.value;sel.innerHTML='<option value="">الطابعة الافتراضية</option>';list.forEach(function(p){var o=document.createElement('option');o.value=p.name;o.textContent=p.displayName||p.name;sel.appendChild(o)});sel.value=old}catch(e){alert(e.message)}}
 function rc(){D.ac=D.bc=D.pb="";save();$("cac").value="#1f4e5f";$("cbc").value="#999999";$("cpb").value="#ffffff";go=1;draw()}
 function rm(){D.logo=D.stamp=D.sign="";save();draw()}
