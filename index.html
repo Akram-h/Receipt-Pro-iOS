@@ -117,7 +117,7 @@ button{transition:transform .15s,filter .15s}button:hover{filter:brightness(1.12
   <label>المواد (المادة / العدد / سعر المفرد)</label>
   <div id="items"></div>
   <button class="g" onclick="add()">+ إضافة مادة</button>
-  <div class="summary" id="sum"></div><div class="tools"><button onclick="storeReceipt()">حفظ الوصل</button><button class="g" onclick="newReceipt()">وصل جديد</button></div><button style="width:100%" onclick="tab(3)">إعدادات وطباعة الوصل</button>
+  <div class="summary" id="sum"></div><div class="tools"><button onclick="storeReceipt()">حفظ الوصل</button><button class="g" onclick="savePDF()">حفظ الوصل PDF</button><button class="g" onclick="newReceipt()">وصل جديد</button></div><button style="width:100%" onclick="tab(3)">إعدادات وطباعة الوصل</button>
   <p style="font-size:12px;color:var(--mu);margin:8px 0 0">نصيحة: في نافذة الطباعة اجعل الهوامش «بلا» وأوقف «الترويسة والتذييل».</p>
  </div>
  <div id="p2" class="hide">
@@ -131,7 +131,7 @@ button{transition:transform .15s,filter .15s}button:hover{filter:brightness(1.12
   <label>الختم</label><input type="file" accept="image/*" onchange="img(this,'stamp')">
   <label>التوقيع</label><input type="file" accept="image/*" onchange="img(this,'sign')">
   <button class="g" style="margin-top:10px" onclick="rm()">حذف الصور</button>
- </div><div id="p3" class="hide"><h3>إعدادات الطباعة</h3><label>قياس الورق والتوزيع</label><select id="paper"><option value="a4">A4 طولي</option><option value="a5p">A5 مفرد — النصف العلوي من A4</option><option value="a5">A4 عرضي — وصلان A5</option></select><label>عدد النسخ</label><select id="copies"><option value="1">نسخة واحدة</option><option value="2">نسختان</option></select><label>الطابعة (الحاسبة)</label><select id="printer"><option value="">الطابعة الافتراضية / اختيار النظام</option></select><label>هوامش الورقة (ملم)</label><input id="margin" type="number" min="0" max="8" value="5"><label>طريقة الطباعة</label><select id="mode"><option value="dialog">نافذة إعدادات الطابعة</option><option value="direct">طباعة مباشرة (الحاسبة)</option></select><div class="tools"><button onclick="pr()">طباعة الآن</button><button class="g" onclick="preview()">معاينة PDF</button></div><p>على الهاتف تعتمد خيارات الطابعة والنسخ على خدمة الطباعة في النظام.</p></div><div id="p4" class="hide"><h3>أرشيف الوصولات</h3><input id="search" placeholder="بحث بالاسم أو الرقم" oninput="archiveView()"><div class="tools"><button onclick="backup()">نسخة احتياطية</button><button class="g" onclick="document.getElementById('restore').click()">استعادة</button></div><input id="restore" type="file" accept=".json" hidden onchange="restoreData(this)"><div class="two"><input type="date" id="from" onchange="archiveView()"><input type="date" id="to" onchange="archiveView()"></div><div id="archiveTotal" class="summary"></div><div id="archive"></div></div>
+ </div><div id="p3" class="hide"><h3>إعدادات الطباعة</h3><label>قياس الورق والتوزيع</label><select id="paper"><option value="a4">A4 طولي</option><option value="a5p">A5 مفرد — النصف العلوي من A4</option><option value="a5">A4 عرضي — وصلان A5</option></select><label>عدد النسخ</label><select id="copies"><option value="1">نسخة واحدة</option><option value="2">نسختان</option></select><label>الطابعة (الحاسبة)</label><select id="printer"><option value="">الطابعة الافتراضية / اختيار النظام</option></select><label>هوامش الورقة (ملم)</label><input id="margin" type="number" min="0" max="8" value="5"><label>طريقة الطباعة</label><select id="mode"><option value="dialog">نافذة إعدادات الطابعة</option><option value="direct">طباعة مباشرة (الحاسبة)</option></select><div class="tools"><button onclick="pr()">طباعة الآن</button><button class="g" onclick="savePDF()">حفظ / معاينة PDF</button></div><p>على iPhone اضغط «حفظ / معاينة PDF»، ثم كبّر معاينة الطباعة بإصبعين، واضغط مشاركة لحفظ الملف في «الملفات» أو إرساله عبر WhatsApp.</p></div><div id="p4" class="hide"><h3>أرشيف الوصولات</h3><input id="search" placeholder="بحث بالاسم أو الرقم" oninput="archiveView()"><div class="tools"><button onclick="backup()">نسخة احتياطية</button><button class="g" onclick="document.getElementById('restore').click()">استعادة</button></div><input id="restore" type="file" accept=".json" hidden onchange="restoreData(this)"><div class="two"><input type="date" id="from" onchange="archiveView()"><input type="date" id="to" onchange="archiveView()"></div><div id="archiveTotal" class="summary"></div><div id="archive"></div></div>
 </div>
 <div class="main" id="sheets"></div>
 </div>
@@ -154,7 +154,18 @@ function add(){items.push({n:"",q:1,p:0});rows();draw()}
 function del(i){items.splice(i,1);if(!items.length)items.push({n:"",q:1,p:0});rows();draw()}
 function img(el,k){var fl=el.files[0];if(!fl)return;var r=new FileReader();r.onload=function(){D[k]=r.result;save();draw()};r.readAsDataURL(fl)}
 async function pr(){draw();try{if(window.desk){var r=await window.desk.print({paper:$("pp").value,copies:+$("copies").value,device:$("printer").value,silent:$("mode").value==='direct',margin:+$("margin").value});if(!r.ok)alert(r.error||'لم تتم الطباعة')}else if(window.AndroidPrint)window.AndroidPrint.printReceipt($("pp").value);else window.print()}catch(e){alert(e.message)}}
-async function preview(){draw();try{if(window.desk)await window.desk.preview();else pr()}catch(e){alert(e.message)}}
+function savePDF(){
+ draw();
+ if(window.desk){preview();return}
+ if(window.AndroidPrint){pr();return}
+ var w=window.open("","_blank");
+ if(!w){alert("اسمح بفتح نافذة جديدة من Safari ثم أعد المحاولة");return}
+ var html="<!doctype html>"+document.documentElement.outerHTML;
+ w.document.open();w.document.write(html);w.document.close();
+ var imgs=w.document.images,wait=Promise.all(Array.from(imgs).map(function(im){return im.complete?Promise.resolve():new Promise(function(ok){im.onload=ok;im.onerror=ok})}));
+ wait.then(function(){setTimeout(function(){try{w.focus();w.print()}catch(e){alert("تعذر فتح معاينة PDF: "+e.message)}},350)});
+}
+async function preview(){savePDF()}
 async function loadPrinters(){if(!window.desk)return;try{var list=await window.desk.printers();var sel=$("printer"),old=sel.value;sel.innerHTML='<option value="">الطابعة الافتراضية</option>';list.forEach(function(p){var o=document.createElement('option');o.value=p.name;o.textContent=p.displayName||p.name;sel.appendChild(o)});sel.value=old}catch(e){alert(e.message)}}
 function rc(){D.ac=D.bc=D.pb="";save();$("cac").value="#1f4e5f";$("cbc").value="#999999";$("cpb").value="#ffffff";go=1;draw()}
 function rm(){D.logo=D.stamp=D.sign="";save();draw()}
