@@ -156,12 +156,15 @@ function img(el,k){var fl=el.files[0];if(!fl)return;var r=new FileReader();r.onl
 async function pr(){draw();try{if(window.desk){var r=await window.desk.print({paper:$("pp").value,copies:+$("copies").value,device:$("printer").value,silent:$("mode").value==='direct',margin:+$("margin").value});if(!r.ok)alert(r.error||'لم تتم الطباعة')}else if(window.AndroidPrint)window.AndroidPrint.printReceipt($("pp").value);else window.print()}catch(e){alert(e.message)}}
 var pdfLibPromise=null;
 function loadPdfLibrary(){
- if(window.html2pdf)return Promise.resolve(window.html2pdf);
+ if(window.html2pdf&&window.html2canvas&&window.jspdf&&window.jspdf.jsPDF)return Promise.resolve(true);
  if(pdfLibPromise)return pdfLibPromise;
  pdfLibPromise=new Promise(function(resolve,reject){
   var sc=document.createElement("script");
   sc.src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js";
-  sc.onload=function(){if(window.html2pdf)resolve(window.html2pdf);else reject(Error("مكتبة PDF غير متاحة"))};
+  sc.onload=function(){
+   if(window.html2canvas&&window.jspdf&&window.jspdf.jsPDF)resolve(true);
+   else reject(Error("مكتبة PDF غير مكتملة"));
+  };
   sc.onerror=function(){reject(Error("تعذر تحميل أداة إنشاء PDF. تحقق من اتصال الإنترنت."))};
   document.head.appendChild(sc);
  });
@@ -174,22 +177,56 @@ async function savePDF(){
  var btns=document.querySelectorAll('button[onclick="savePDF()"]');
  btns.forEach(function(b){b.disabled=true;b.dataset.oldText=b.textContent;b.textContent="جارٍ تجهيز PDF..."});
  try{
-  var html2pdf=await loadPdfLibrary();
+  await loadPdfLibrary();
   var target=$("sheets");
   if(!target||!target.children.length)throw Error("لا توجد بيانات وصل لإنشاء PDF");
-  var opt={margin:0,filename:"وصل-"+($("no").value||"مبيعات")+".pdf",image:{type:"jpeg",quality:.98},html2canvas:{scale:2,useCORS:true,backgroundColor:"#ffffff",logging:false,windowWidth:Math.max(target.scrollWidth,794)},jsPDF:{unit:"mm",format:"a4",orientation:$("pp").value==="a5"?"landscape":"portrait"},pagebreak:{mode:["css","legacy"]}};
-  var blob=await html2pdf().set(opt).from(target).toPdf().output("blob");
-  var file=new File([blob],opt.filename,{type:"application/pdf"});
+  var nodes=Array.from(target.children);
+  var JsPDF=window.jspdf.jsPDF;
+  var pdf=null;
+  for(var i=0;i<nodes.length;i++){
+   var node=nodes[i];
+   var isPair=node.classList.contains("pair");
+   var orientation=isPair?"landscape":"portrait";
+   var canvas=await window.html2canvas(node,{
+    scale:2,
+    useCORS:true,
+    allowTaint:false,
+    backgroundColor:"#ffffff",
+    logging:false,
+    scrollX:0,
+    scrollY:0,
+    windowWidth:Math.max(node.scrollWidth,node.clientWidth,794),
+    onclone:function(doc){
+     var st=doc.createElement("style");
+     st.textContent="*,*::before,*::after{animation:none!important;transition:none!important;box-shadow:none!important;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}.no-print{display:none!important}";
+     doc.head.appendChild(st);
+    }
+   });
+   if(!canvas.width||!canvas.height)throw Error("تعذر قراءة صفحة الوصل رقم "+(i+1));
+   if(!pdf)pdf=new JsPDF({orientation:orientation,unit:"mm",format:"a4",compress:true});
+   else pdf.addPage("a4",orientation);
+   var pageW=orientation==="landscape"?297:210;
+   var pageH=orientation==="landscape"?210:297;
+   var ratio=Math.min(pageW/canvas.width,pageH/canvas.height);
+   var w=canvas.width*ratio,h=canvas.height*ratio;
+   var x=(pageW-w)/2,y=(pageH-h)/2;
+   pdf.addImage(canvas.toDataURL("image/jpeg",0.96),"JPEG",x,y,w,h,undefined,"FAST");
+   canvas.width=1;canvas.height=1;
+  }
+  if(!pdf)throw Error("لا توجد صفحات صالحة للتصدير");
+  var filename="وصل-"+($("no").value||"مبيعات")+".pdf";
+  var blob=pdf.output("blob");
+  var file=new File([blob],filename,{type:"application/pdf"});
   if(navigator.share&&navigator.canShare&&navigator.canShare({files:[file]})){
    await navigator.share({files:[file],title:"وصل مبيعات PDF"});
   }else{
    var url=URL.createObjectURL(blob),a=document.createElement("a");
-   a.href=url;a.download=opt.filename;a.style.display="none";document.body.appendChild(a);a.click();a.remove();
+   a.href=url;a.download=filename;a.style.display="none";document.body.appendChild(a);a.click();a.remove();
    setTimeout(function(){URL.revokeObjectURL(url)},60000);
-   alert("تم تجهيز ملف PDF. إذا لم يبدأ التنزيل، افتح قائمة المشاركة واختر «حفظ في الملفات».");
+   alert("تم إنشاء PDF. إذا لم يبدأ التنزيل، افتح الملف من قائمة المشاركة واختر «حفظ في الملفات».");
   }
  }catch(e){
-  alert("لم نتمكن من إنشاء ملف PDF: "+(e&&e.message?e.message:"خطأ غير معروف")+". جرّب فتح الرابط في Safari.");
+  alert("لم نتمكن من إنشاء ملف PDF: "+(e&&e.message?e.message:"خطأ غير معروف")+". افتح الرابط في Safari وتأكد من الإنترنت.");
  }finally{
   btns.forEach(function(b){b.disabled=false;b.textContent=b.dataset.oldText||"حفظ PDF"});
  }
